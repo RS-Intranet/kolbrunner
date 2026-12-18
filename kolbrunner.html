@@ -129,6 +129,7 @@
             y: 100,
             width: 200,
             height: 200,
+            hitbox: { x: 50, y: 100, width: 100, height: 100 },
             dy: 0,
             jumpForce: 12,
             gravity: 0.6,
@@ -226,12 +227,12 @@
                 let obs = obstacles[i];
                 obs.update();
 
-                const pad = 6;
+                const hitbox = dino.hitbox;
                 if (
-                    dino.x + pad < obs.x + obs.width - pad &&
-                    dino.x + dino.width - pad > obs.x + pad &&
-                    dino.y + pad < obs.y + obs.height - pad &&
-                    dino.y + dino.height - pad > obs.y + pad
+                    dino.x + hitbox.x < obs.x + obs.width - 6 &&
+                    dino.x + hitbox.x + hitbox.width > obs.x + 6 &&
+                    dino.y + hitbox.y < obs.y + obs.height - 6 &&
+                    dino.y + hitbox.y + hitbox.height > obs.y + 6
                 ) {
                     gameOver();
                 }
