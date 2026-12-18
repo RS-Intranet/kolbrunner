@@ -26,18 +26,6 @@
             display: block;
             border-bottom: 2px solid #535353;
         }
-        #controls {
-            margin-top: 15px;
-            display: flex;
-            gap: 20px;
-            font-size: 14px;
-            color: #535353;
-        }
-        .upload-box {
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-        }
         #status {
             margin-top: 10px;
             font-size: 12px;
@@ -49,18 +37,6 @@
 
     <div id="game-container">
         <canvas id="gameCanvas" width="800" height="250"></canvas>
-    </div>
-
-    <!-- Optional UI to override images directly in the browser -->
-    <div id="controls">
-        <div class="upload-box">
-            <label for="dinoUpload"><strong>Override Player (kolb.png):</strong></label>
-            <input type="file" id="dinoUpload" accept="image/*">
-        </div>
-        <div class="upload-box">
-            <label for="cactusUpload"><strong>Override Obstacle (book.png):</strong></label>
-            <input type="file" id="cactusUpload" accept="image/*">
-        </div>
     </div>
     <div id="status">Loading sprites from main directory...</div>
 
@@ -101,19 +77,6 @@
             const cStatus = cactusLoaded ? 'book.png loaded' : 'book.png not found (using fallback)';
             statusText.textContent = `Status: ${dStatus} | ${cStatus}`;
         }
-
-        // Allow manual live overrides via file inputs
-        document.getElementById('dinoUpload').addEventListener('change', function(e) {
-            if (e.target.files && e.target.files[0]) {
-                dinoImg.src = URL.createObjectURL(e.target.files[0]);
-            }
-        });
-
-        document.getElementById('cactusUpload').addEventListener('change', function(e) {
-            if (e.target.files && e.target.files[0]) {
-                cactusImg.src = URL.createObjectURL(e.target.files[0]);
-            }
-        });
 
         // ==========================================
         // 2. GAME VARIABLES & PHYSICS
