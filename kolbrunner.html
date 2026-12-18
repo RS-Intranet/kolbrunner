@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom Dino Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: #f7f7f7;
+            font-family: 'Courier New', Courier, monospace;
+            user-select: none;
+        }
+        #game-container {
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            background-color: #ffffff;
+        }
+        canvas {
+            display: block;
+            border-bottom: 2px solid #535353;
+        }
+        #controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 20px;
+            font-size: 14px;
+            color: #535353;
+        }
+        .upload-box {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        #status {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #777;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="800" height="250"></canvas>
+    </div>
+
+    <!-- Optional UI to override images directly in the browser -->
+    <div id="controls">
+        <div class="upload-box">
+            <label for="dinoUpload"><strong>Override Player (kolb.png):</strong></label>
+            <input type="file" id="dinoUpload" accept="image/*">
+        </div>
+        <div class="upload-box">
+            <label for="cactusUpload"><strong>Override Obstacle (book.png):</strong></label>
+            <input type="file" id="cactusUpload" accept="image/*">
+        </div>
+    </div>
+    <div id="status">Loading sprites from main directory...</div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusText = document.getElementById('status');
+
+        // ==========================================
+        // 1. AUTO-LOAD FROM SAME DIRECTORY / BRANCH
+        // ==========================================
+        const dinoImg = new Image();
+        let dinoLoaded = false;
+        dinoImg.onload = () => { 
+            dinoLoaded = true; 
+            updateStatus();
+        };
+        dinoImg.onerror = () => { 
+            dinoLoaded = false; 
+            updateStatus();
+        };
+        dinoImg.src = './kolb.png'; // Auto-fetches from the same root/branch
+
+        const cactusImg = new Image();
+        let cactusLoaded = false;
+        cactusImg.onload = () => { 
+            cactusLoaded = true; 
+            updateStatus();
+        };
+        cactusImg.onerror = () => { 
+            cactusLoaded = false; 
+            updateStatus();
+        };
+        cactusImg.src = './book.png'; // Auto-fetches from the same root/branch
+
+        function updateStatus() {
+            const dStatus = dinoLoaded ? 'kolb.png loaded' : 'kolb.png not found (using fallback)';
+            const cStatus = cactusLoaded ? 'book.png loaded' : 'book.png not found (using fallback)';
+            statusText.textContent = `Status: ${dStatus} | ${cStatus}`;
+        }
+
+        // Allow manual live overrides via file inputs
+        document.getElementById('dinoUpload').addEventListener('change', function(e) {
+            if (e.target.files && e.target.files[0]) {
+                dinoImg.src = URL.createObjectURL(e.target.files[0]);
+            }
+        });
+
+        document.getElementById('cactusUpload').addEventListener('change', function(e) {
+            if (e.target.files && e.target.files[0]) {
+                cactusImg.src = URL.createObjectURL(e.target.files[0]);
+            }
+        });
+
+        // ==========================================
+        // 2. GAME VARIABLES & PHYSICS
+        // ==========================================
+        let gameSpeed = 6;
+        let score = 0;
+        let highScore = 0;
+        let isGameOver = false;
+        let animationId;
+
+        const dino = {
+            x: 50,
+            y: 190,
+            width: 50,
+            height: 50,
+            dy: 0,
+            jumpForce: 12,
+            gravity: 0.6,
+            grounded: true,
+            draw() {
+                if (dinoLoaded) {
+                    ctx.drawImage(dinoImg, this.x, this.y, this.width, this.height);
+                } else {
+                    ctx.fillStyle = '#4CAF50';
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                }
+            },
+            jump() {
+                if (this.grounded) {
+                    this.dy = -this.jumpForce;
+                    this.grounded = false;
+                }
+            },
+            update() {
+                this.y += this.dy;
+                if (this.y + this.height < canvas.height) {
+                    this.dy += this.gravity;
+                    this.grounded = false;
+                } else {
+                    this.dy = 0;
+                    this.grounded = true;
+                    this.y = canvas.height - this.height;
+                }
+                this.draw();
+            }
+        };
+
+        class Obstacle {
+            constructor() {
+                this.width = 40;
+                this.height = 50;
+                this.x = canvas.width;
+                this.y = canvas.height - this.height;
+            }
+            draw() {
+                if (cactusLoaded) {
+                    ctx.drawImage(cactusImg, this.x, this.y, this.width, this.height);
+                } else {
+                    ctx.fillStyle = '#E53935';
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                }
+            }
+            update() {
+                this.x -= gameSpeed;
+                this.draw();
+            }
+        }
+
+        let obstacles = [];
+        let spawnTimer = 0;
+
+        // ==========================================
+        // 3. CONTROLS
+        // ==========================================
+        function handleInput(e) {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.type === 'touchstart') {
+                e.preventDefault();
+                if (isGameOver) {
+                    resetGame();
+                } else {
+                    dino.jump();
+                }
+            }
+        }
+
+        window.addEventListener('keydown', handleInput);
+        canvas.addEventListener('touchstart', handleInput);
+        canvas.addEventListener('mousedown', () => {
+            if (isGameOver) resetGame();
+            else dino.jump();
+        });
+
+        // ==========================================
+        // 4. MAIN GAME LOOP
+        // ==========================================
+        function updateGame() {
+            if (isGameOver) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Spawn Obstacles
+            spawnTimer--;
+            if (spawnTimer <= 0) {
+                obstacles.push(new Obstacle());
+                spawnTimer = Math.floor(Math.random() * 60) + (500 / gameSpeed);
+            }
+
+            // Update & Check Collisions for Obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.update();
+
+                const pad = 6;
+                if (
+                    dino.x + pad < obs.x + obs.width - pad &&
+                    dino.x + dino.width - pad > obs.x + pad &&
+                    dino.y + pad < obs.y + obs.height - pad &&
+                    dino.y + dino.height - pad > obs.y + pad
+                ) {
+                    gameOver();
+                }
+
+                if (obs.x + obs.width < 0) {
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            dino.update();
+
+            score += 0.15;
+            gameSpeed += 0.001;
+            drawScore();
+
+            animationId = requestAnimationFrame(updateGame);
+        }
+
+        function drawScore() {
+            ctx.fillStyle = '#535353';
+            ctx.font = 'bold 20px Courier New';
+            ctx.textAlign = 'right';
+            let currentScore = Math.floor(score).toString().padStart(5, '0');
+            let bestScore = Math.floor(highScore).toString().padStart(5, '0');
+            ctx.fillText(`HI ${bestScore}  ${currentScore}`, canvas.width - 20, 35);
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            cancelAnimationFrame(animationId);
+            if (score > highScore) highScore = score;
+            drawScore();
+
+            ctx.fillStyle = '#535353';
+            ctx.font = 'bold 30px Courier New';
+            ctx.textAlign = 'center';
+            ctx.fillText('G A M E   O V E R', canvas.width / 2, canvas.height / 2 - 10);
+            ctx.font = '16px Courier New';
+            ctx.fillText('Press Space or Click to Restart', canvas.width / 2, canvas.height / 2 + 20);
+        }
+
+        function resetGame() {
+            isGameOver = false;
+            obstacles = [];
+            score = 0;
+            gameSpeed = 6;
+            spawnTimer = 0;
+            dino.y = canvas.height - dino.height;
+            dino.dy = 0;
+            updateGame();
+        }
+
+        updateGame();
+    </script>
+</body>
+</html>
